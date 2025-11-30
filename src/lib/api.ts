@@ -1,19 +1,46 @@
-// import { zValidator } from "@hono/zod-validator";
-import { z } from 'zod';
 import { Hono } from 'hono';
 import { logger } from 'hono/logger';
+import Database from './database/Database';
+import { SQL } from 'bun';
+import { trimTrailingSlash } from 'hono/trailing-slash';
+import { HTTPException } from 'hono/http-exception';
 
-export const HelloResponse = z.object({
-  message: z.literal('Hello World!'),
+// Initialize the database.
+await Database.init();
+
+const app = new Hono()
+  .use(logger())
+  .use(trimTrailingSlash())
+  .route('/user', (await import('./api/user')).default);
+
+app.onError((error, c) => {
+  if (error instanceof HTTPException) {
+    return c.json({ message: error.message }, error.status);
+  }
+
+  if (error instanceof SQL.PostgresError) {
+    console.error(
+      `PostgreSQL Error ${error.code}${error.errno ? ` [${error.errno}]` : ''}: ${error.message}\nSee below for details.`
+    );
+
+    if (error.detail) {
+      console.error(`Detail: ${error.detail}`);
+    }
+    if (error.hint) {
+      console.error(`Hint: ${error.hint}`);
+    }
+  } else if (error instanceof SQL.SQLiteError) {
+    console.error(
+      `SQLite Error ${error.code} [${error.errno}]: ${error.message}\nSee below for details.`
+    );
+  } else if (error instanceof SQL.SQLError) {
+    console.error(`SQL Error ${error.name}: ${error.message}\nSee below for details.`);
+  }
+
+  console.error(error);
+
+  return c.json({ message: 'Internal Server Error' }, 500);
 });
 
-export type HelloResponse = z.infer<typeof HelloResponse>;
-
-const app = new Hono().use(logger()).get('/status', (c) => {
-  return c.json<HelloResponse>({ message: 'Hello World!' });
-});
-
-const api = new Hono().route('/api', app);
-
-export default api;
-export type API = typeof app; // This is supposed to be 'api', but it appends '/api' to all routes twice?
+export default new Hono().route('/api', app);
+export type API = typeof app;

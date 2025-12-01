@@ -1,15 +1,22 @@
 import { SQL } from 'bun';
 import { UserManager } from './UserManager';
+import { AuthManager } from './AuthManager';
 
 export class Database {
   private static instance: Database;
   public readonly db: SQL;
   public readonly users: UserManager;
+  public readonly auth: AuthManager;
 
   private constructor() {
     this.db = new SQL({
-      // Bun handles this environment variable internally, but just to be safe...
-      url: process.env.DATABASE_URL ?? 'sqlite://:memory:',
+      // Connection options
+      adapter: 'postgres',
+      host: Bun.env.DATABASE_HOST ?? 'localhost',
+      port: Number(Bun.env.DATABASE_PORT) || 5432,
+      database: Bun.env.DATABASE_NAME ?? 'ctfdont',
+      user: Bun.env.DATABASE_USER ?? 'ctfdont',
+      password: Bun.env.DATABASE_PASSWORD ?? 'ctfdont',
 
       // Pool options
       max: 20,
@@ -19,32 +26,15 @@ export class Database {
 
       // Generic connection options
       prepare: true,
-      readwrite: true,
-      strict: true,
 
       // PostgreSQL specific options
       connection: {
         transaction_timeout: 1000, // no query should run longer than 1 second
       },
+    } satisfies SQL.PostgresOrMySQLOptions);
 
-      // Event handlers
-      onclose(err) {
-        if (err) {
-          console.error('Database connection closed with error:', err);
-        } else {
-          console.log('Database connection closed.');
-        }
-      },
-
-      onconnect(err) {
-        if (err) {
-          console.error('Failed to connect to the database:', err);
-        } else {
-          console.log('Database connection established.');
-        }
-      },
-    });
     this.users = new UserManager(this.db);
+    this.auth = new AuthManager(this.db);
   }
 
   public static getInstance(): Database {
@@ -55,7 +45,13 @@ export class Database {
   }
 
   public async init() {
-    await this.users.init();
+    await this.users.init().catch((err) => {
+      throw new Error('Failed to initialize UserManager', { cause: err });
+    });
+    // auth depends on users
+    await this.auth.init().catch((err) => {
+      throw new Error('Failed to initialize AuthManager', { cause: err });
+    });
   }
 }
 

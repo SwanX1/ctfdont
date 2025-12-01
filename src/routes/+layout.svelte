@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Navbar from '../components/Navbar.svelte';
   let { children } = $props();
 </script>
 
@@ -6,4 +7,5 @@
   <title>CTFdont</title>
 </svelte:head>
 
+<Navbar />
 {@render children()}

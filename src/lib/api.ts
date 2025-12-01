@@ -2,16 +2,22 @@ import { Hono } from 'hono';
 import { logger } from 'hono/logger';
 import Database from './database/Database';
 import { SQL } from 'bun';
-import { trimTrailingSlash } from 'hono/trailing-slash';
 import { HTTPException } from 'hono/http-exception';
+import { trimTrailingSlash } from 'hono/trailing-slash';
 
 // Initialize the database.
-await Database.init();
+try {
+  await Database.init();
+} catch (e) {
+  console.error('Failed to initialize the database:', e);
+  process.exit(1);
+}
 
 const app = new Hono()
   .use(logger())
   .use(trimTrailingSlash())
-  .route('/user', (await import('./api/user')).default);
+  .route('/user', (await import('./api/user')).default)
+  .route('/auth', (await import('./api/auth')).default);
 
 app.onError((error, c) => {
   if (error instanceof HTTPException) {
@@ -37,7 +43,9 @@ app.onError((error, c) => {
     console.error(`SQL Error ${error.name}: ${error.message}\nSee below for details.`);
   }
 
-  console.error(error);
+  console.error({
+    ...error,
+  });
 
   return c.json({ message: 'Internal Server Error' }, 500);
 });

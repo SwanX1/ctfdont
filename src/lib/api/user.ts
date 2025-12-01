@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { Hono } from 'hono';
-import { logger } from 'hono/logger';
 import db from '../database/Database';
 import { zValidator } from '@hono/zod-validator';
 import { HTTPException } from 'hono/http-exception';
+import { requiresAuthentication } from '$lib/middleware/auth';
 
 export const UserCredentials = z.object({
   username: z.string().min(1).max(255),
@@ -13,7 +13,6 @@ export const UserCredentials = z.object({
 export type UserCredentials = z.infer<typeof UserCredentials>;
 
 const app = new Hono()
-  .use(logger())
   // Registration endpoint
   .post('/', zValidator('json', UserCredentials), async (c) => {
     const { username, password } = c.req.valid('json');
@@ -24,16 +23,21 @@ const app = new Hono()
 
     const user = await db.users.createUser(username, password);
 
-    return c.json<{ id: number; username: string }>({ id: user.id, username: user.username }, 201);
+    return c.json({ id: user.id, username: user.username }, 201);
+  })
+  .get('/me', requiresAuthentication(), async (c) => {
+    const userId = c.get('userId');
+
+    const user = await db.users.byId(userId);
+    if (user === null) {
+      throw new Error('Unreachable: authenticated user not found');
+    }
+
+    return c.json({ id: user.id, username: user.username });
   })
   .get('/all', async (c) => {
     const users = await db.users.all();
-    return c.json<
-      {
-        id: number;
-        username: string;
-      }[]
-    >(users.map((user) => ({ id: user.id, username: user.username })));
+    return c.json(users.map((user) => ({ id: user.id, username: user.username })));
   })
   .get(
     '/:id',
@@ -51,7 +55,7 @@ const app = new Hono()
         throw new HTTPException(404, { message: 'User not found' });
       }
 
-      return c.json<{ id: number; username: string }>({ id: user.id, username: user.username });
+      return c.json({ id: user.id, username: user.username });
     }
   );
 

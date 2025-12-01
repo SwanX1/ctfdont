@@ -45,7 +45,19 @@ const app = new Hono()
   .patch(
     '/:id',
     requiresAuthentication('admin'),
-    zValidator('json', ChallengeSchema.partial()),
+    zValidator(
+      'json',
+      ChallengeSchema.partial()
+        .omit({ extras: true })
+        .and(
+          z.object({
+            // Nullable extras to allow deletion
+            extras: z
+              .record(z.string().min(1).max(1000), z.string().min(1).max(2000).nullable())
+              .optional(),
+          })
+        )
+    ),
     async (c) => {
       const id = Number(c.req.param('id'));
 
@@ -83,6 +95,18 @@ const app = new Hono()
       return c.json(updatedChallenge);
     }
   )
+  .delete('/:id', requiresAuthentication('admin'), async (c) => {
+    const id = Number(c.req.param('id'));
+
+    const challenge = await Database.challenges.getChallengeById(id);
+    if (challenge === null) {
+      throw new HTTPException(404, { message: 'Challenge not found' });
+    }
+
+    await Database.challenges.deleteChallenge(id);
+
+    return c.status(204);
+  })
   .get('/all', async (c) => {
     const challenges = await Database.challenges.getAllChallenges();
     return c.json(challenges);

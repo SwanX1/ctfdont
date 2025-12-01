@@ -6,7 +6,7 @@
   const client = makeClient(fetch);
 
   // --- auth state ---
-  let me: { id: number; username: string } | null = null;
+  let me: { id: number; username: string; role?: string | undefined } | null = null;
   let loadingUser = false;
   let authError: string | null = null;
 
@@ -41,7 +41,7 @@
         throw new Error(`Failed to fetch current user (status ${res.status}): ${body.message}`);
       }
 
-      const body = (await res.json()) as { id: number; username: string };
+      const body = (await res.json()) as { id: number; username: string; role?: string };
       me = body;
     } catch (e) {
       console.error(e);
@@ -142,6 +142,9 @@
     <div class="d-flex align-items-center gap-3">
       <a class="navbar-brand text-white text-decoration-none" href={resolve('/')}>CTFdont</a>
       <a class="nav-link text-white" href={resolve('/challenges')}>Challenges</a>
+      {#if me?.role === 'admin'}
+        <a class="nav-link text-white" href={resolve('/admin/challenges')}>Admin</a>
+      {/if}
       <!-- <a class="nav-link text-white" href={resolve('/teams')}>Teams</a>
       <a class="nav-link text-white" href={resolve('/scoreboard')}>Scoreboard</a> -->
     </div>

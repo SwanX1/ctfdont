@@ -152,6 +152,12 @@ export class ChallengeManager {
     }));
   }
 
+  public async deleteChallenge(challengeId: number): Promise<void> {
+    await this.db`
+      DELETE FROM challenges WHERE id = ${challengeId};
+    `;
+  }
+
   public async setChallengeData(
     challengeId: number,
     data: Partial<Pick<Challenge, 'description' | 'name' | 'visible'>>

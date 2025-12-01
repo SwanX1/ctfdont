@@ -42,7 +42,7 @@ const app = new Hono()
       throw new Error('Unreachable: authenticated user not found');
     }
 
-    return c.json({ id: user.id, username: user.username });
+    return c.json({ id: user.id, username: user.username, role: user.role, team_id: user.team_id });
   })
   .patch(
     '/me',
@@ -69,11 +69,30 @@ const app = new Hono()
       if (typeof updates.team_id !== 'undefined') {
         await user.setTeam(updates.team_id);
       }
+
+      const updatedUser = await db.users.byId(userId);
+      if (updatedUser === null) {
+        throw new Error('Unreachable: authenticated user not found after update');
+      }
+
+      return c.json({
+        id: updatedUser.id,
+        username: updatedUser.username,
+        role: updatedUser.role,
+        team_id: updatedUser.team_id,
+      });
     }
   )
   .get('/all', async (c) => {
     const users = await db.users.all();
-    return c.json(users.map((user) => ({ id: user.id, username: user.username })));
+    return c.json(
+      users.map((user) => ({
+        id: user.id,
+        username: user.username,
+        role: user.role,
+        team_id: user.team_id,
+      }))
+    );
   })
   .get(
     '/:id',
@@ -130,7 +149,17 @@ const app = new Hono()
         await user.setTeam(updates.team_id);
       }
 
-      return c.json({ message: 'User updated successfully' });
+      const updatedUser = await db.users.byId(id);
+      if (updatedUser === null) {
+        throw new Error('Unreachable: user not found after update');
+      }
+
+      return c.json({
+        id: updatedUser.id,
+        username: updatedUser.username,
+        role: updatedUser.role,
+        team_id: updatedUser.team_id,
+      });
     }
   )
   .delete(

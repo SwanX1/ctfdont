@@ -17,7 +17,8 @@ const app = new Hono()
   .use(logger())
   .use(trimTrailingSlash())
   .route('/user', (await import('./api/user')).default)
-  .route('/auth', (await import('./api/auth')).default);
+  .route('/auth', (await import('./api/auth')).default)
+  .route('/challenges', (await import('./api/challenges')).default);
 
 app.onError((error, c) => {
   if (error instanceof HTTPException) {

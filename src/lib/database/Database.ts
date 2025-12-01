@@ -1,12 +1,16 @@
 import { SQL } from 'bun';
 import { UserManager } from './UserManager';
 import { AuthManager } from './AuthManager';
+import { ChallengeManager } from './ChallengeManager';
+import { TeamManager } from './TeamManager';
 
 export class Database {
   private static instance: Database;
   public readonly db: SQL;
   public readonly users: UserManager;
   public readonly auth: AuthManager;
+  public readonly teams: TeamManager;
+  public readonly challenges: ChallengeManager;
 
   private constructor() {
     this.db = new SQL({
@@ -35,6 +39,8 @@ export class Database {
 
     this.users = new UserManager(this.db);
     this.auth = new AuthManager(this.db);
+    this.teams = new TeamManager(this.db);
+    this.challenges = new ChallengeManager(this.db);
   }
 
   public static getInstance(): Database {
@@ -45,12 +51,21 @@ export class Database {
   }
 
   public async init() {
+    // Dependencies:
+    // auth depends on users
+    // users depends on teams
+
+    await this.teams.init().catch((err) => {
+      throw new Error('Failed to initialize TeamManager', { cause: err });
+    });
     await this.users.init().catch((err) => {
       throw new Error('Failed to initialize UserManager', { cause: err });
     });
-    // auth depends on users
     await this.auth.init().catch((err) => {
       throw new Error('Failed to initialize AuthManager', { cause: err });
+    });
+    await this.challenges.init().catch((err) => {
+      throw new Error('Failed to initialize ChallengeManager', { cause: err });
     });
   }
 }

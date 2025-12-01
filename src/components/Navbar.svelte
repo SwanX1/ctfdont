@@ -10,9 +10,9 @@
   let loadingUser = false;
   let authError: string | null = null;
 
-  // --- modal state ---
-  let showLogin = false;
-  let showRegister = false;
+  // --- auth dialog state ---
+  let showAuthDialog = false;
+  let isRegisterMode = false; // false = login, true = register
 
   // --- login form ---
   let loginUsername = '';
@@ -23,6 +23,7 @@
   let registerUsername = '';
   let registerPassword = '';
   let registerLoading = false;
+  let registerEmail = '';
 
   async function refreshMe() {
     loadingUser = true;
@@ -66,7 +67,7 @@
 
       loginUsername = '';
       loginPassword = '';
-      showLogin = false;
+      showAuthDialog = false;
       await refreshMe();
     } catch (e) {
       console.error(e);
@@ -82,7 +83,12 @@
     authError = null;
     try {
       const res = await client.user.$post({
-        json: { username: registerUsername, password: registerPassword },
+        json: {
+          username: registerUsername,
+          password: registerPassword,
+          // TODO: include email once the server accepts it
+          // email: registerEmail,
+        },
       });
 
       if (!res.ok) {
@@ -102,7 +108,8 @@
 
       registerUsername = '';
       registerPassword = '';
-      showRegister = false;
+      registerEmail = '';
+      showAuthDialog = false;
       await refreshMe();
     } catch (e) {
       console.error(e);
@@ -134,8 +141,9 @@
   <div class="container d-flex justify-content-between align-items-center">
     <div class="d-flex align-items-center gap-3">
       <a class="navbar-brand text-white text-decoration-none" href={resolve('/')}>CTFdont</a>
-      <a class="nav-link text-white" href={resolve('/')}>Home</a>
-      <a class="nav-link text-white" href={resolve('/examples/second')}>Second page</a>
+      <a class="nav-link text-white" href={resolve('/challenges')}>Challenges</a>
+      <!-- <a class="nav-link text-white" href={resolve('/teams')}>Teams</a>
+      <a class="nav-link text-white" href={resolve('/scoreboard')}>Scoreboard</a> -->
     </div>
 
     <div class="d-flex align-items-center gap-2">
@@ -150,143 +158,149 @@
         <button
           class="btn btn-outline-light btn-sm"
           type="button"
-          on:click={() => (showLogin = true)}
+          on:click={() => {
+            showAuthDialog = true;
+            isRegisterMode = false;
+          }}
         >
           Log in
-        </button>
-        <button class="btn btn-primary btn-sm" type="button" on:click={() => (showRegister = true)}>
-          Register
         </button>
       {/if}
     </div>
   </div>
 </nav>
-
-{#if authError}
-  <div class="container">
-    <div class="alert alert-danger py-2" role="alert">{authError}</div>
-  </div>
-{/if}
-
-{#if showLogin}
+{#if showAuthDialog}
   <button
     type="button"
     class="modal-backdrop"
-    on:click={() => (showLogin = false)}
-    aria-label="Close login dialog"
+    on:click={() => (showAuthDialog = false)}
+    aria-label="Close auth dialog"
   ></button>
   <div class="modal d-block" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title">Log in</h5>
+          <h5 class="modal-title">{isRegisterMode ? 'Register' : 'Log in'}</h5>
           <button
             type="button"
             class="btn-close"
             aria-label="Close"
-            on:click={() => (showLogin = false)}
+            on:click={() => (showAuthDialog = false)}
           ></button>
         </div>
-        <form on:submit|preventDefault={submitLogin}>
-          <div class="modal-body">
-            <div class="mb-3">
-              <label class="form-label" for="login-username">Username</label>
-              <input
-                id="login-username"
-                class="form-control"
-                bind:value={loginUsername}
-                autocomplete="username"
-                required
-              />
-            </div>
 
-            <div class="mb-3">
-              <label class="form-label" for="login-password">Password</label>
-              <input
-                id="login-password"
-                type="password"
-                class="form-control"
-                bind:value={loginPassword}
-                autocomplete="current-password"
-                required
-              />
-            </div>
+        {#if authError}
+          <div class="container">
+            <div class="alert alert-danger py-2" role="alert">{authError}</div>
           </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" on:click={() => (showLogin = false)}>
-              Cancel
-            </button>
-            <button type="submit" class="btn btn-primary" disabled={loginLoading}>
-              {#if loginLoading}
-                Logging in…
-              {:else}
-                Log in
-              {/if}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-{/if}
+        {/if}
 
-{#if showRegister}
-  <button
-    type="button"
-    class="modal-backdrop"
-    on:click={() => (showRegister = false)}
-    aria-label="Close registration dialog"
-  ></button>
-  <div class="modal d-block" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">Register</h5>
-          <button
-            type="button"
-            class="btn-close"
-            aria-label="Close"
-            on:click={() => (showRegister = false)}
-          ></button>
-        </div>
-        <form on:submit|preventDefault={submitRegister}>
-          <div class="modal-body">
-            <div class="mb-3">
-              <label class="form-label" for="register-username">Username</label>
-              <input
-                id="register-username"
-                class="form-control"
-                bind:value={registerUsername}
-                autocomplete="username"
-                required
-              />
-            </div>
+        {#if isRegisterMode}
+          <form on:submit|preventDefault={submitRegister}>
+            <div class="modal-body">
+              <div class="mb-3">
+                <label class="form-label" for="register-username">Username</label>
+                <input
+                  id="register-username"
+                  class="form-control"
+                  bind:value={registerUsername}
+                  autocomplete="username"
+                  required
+                />
+              </div>
 
-            <div class="mb-3">
-              <label class="form-label" for="register-password">Password</label>
-              <input
-                id="register-password"
-                type="password"
-                class="form-control"
-                bind:value={registerPassword}
-                autocomplete="new-password"
-                required
-              />
+              <div class="mb-3">
+                <label class="form-label" for="register-email">Email</label>
+                <input
+                  id="register-email"
+                  type="email"
+                  class="form-control"
+                  bind:value={registerEmail}
+                  autocomplete="email"
+                />
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label" for="register-password">Password</label>
+                <input
+                  id="register-password"
+                  type="password"
+                  class="form-control"
+                  bind:value={registerPassword}
+                  autocomplete="new-password"
+                  required
+                />
+              </div>
             </div>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" on:click={() => (showRegister = false)}>
-              Cancel
-            </button>
-            <button type="submit" class="btn btn-primary" disabled={registerLoading}>
-              {#if registerLoading}
-                Registering…
-              {:else}
-                Register
-              {/if}
-            </button>
-          </div>
-        </form>
+            <div class="modal-footer d-flex justify-content-between">
+              <div>
+                <button
+                  type="button"
+                  class="btn btn-link p-0 me-3"
+                  on:click={() => (isRegisterMode = false)}
+                >
+                  Already have an account? Log in
+                </button>
+              </div>
+              <div>
+                <button type="submit" class="btn btn-primary" disabled={registerLoading}>
+                  {#if registerLoading}
+                    Registering…
+                  {:else}
+                    Register
+                  {/if}
+                </button>
+              </div>
+            </div>
+          </form>
+        {:else}
+          <form on:submit|preventDefault={submitLogin}>
+            <div class="modal-body">
+              <div class="mb-3">
+                <label class="form-label" for="login-username">Username</label>
+                <input
+                  id="login-username"
+                  class="form-control"
+                  bind:value={loginUsername}
+                  autocomplete="username"
+                  required
+                />
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label" for="login-password">Password</label>
+                <input
+                  id="login-password"
+                  type="password"
+                  class="form-control"
+                  bind:value={loginPassword}
+                  autocomplete="current-password"
+                  required
+                />
+              </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+              <div>
+                <button
+                  type="button"
+                  class="btn btn-link p-0 me-3"
+                  on:click={() => (isRegisterMode = true)}
+                >
+                  Need an account? Register
+                </button>
+              </div>
+              <div>
+                <button type="submit" class="btn btn-primary" disabled={loginLoading}>
+                  {#if loginLoading}
+                    Logging in…
+                  {:else}
+                    Log in
+                  {/if}
+                </button>
+              </div>
+            </div>
+          </form>
+        {/if}
       </div>
     </div>
   </div>

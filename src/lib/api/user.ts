@@ -12,6 +12,15 @@ export const UserCredentials = z.object({
 
 export type UserCredentials = z.infer<typeof UserCredentials>;
 
+export const PartialUser = z
+  .object({
+    username: z.string().min(1).max(255),
+    password: z.string().min(1),
+    role: z.string().min(1).max(50),
+    team_id: z.number().nullable(),
+  })
+  .partial();
+
 const app = new Hono()
   // Registration endpoint
   .post('/', zValidator('json', UserCredentials), async (c) => {
@@ -35,6 +44,33 @@ const app = new Hono()
 
     return c.json({ id: user.id, username: user.username });
   })
+  .patch(
+    '/me',
+    requiresAuthentication(),
+    zValidator('json', PartialUser.omit({ role: true })),
+    async (c) => {
+      const userId = c.get('userId');
+      const updates = c.req.valid('json');
+
+      const user = await db.users.byId(userId);
+      if (user === null) {
+        throw new Error('Unreachable: authenticated user not found');
+      }
+
+      if (updates.username) {
+        await user.setUsername(updates.username);
+      }
+
+      if (updates.password) {
+        await user.setPassword(updates.password);
+      }
+
+      // team_id can be null
+      if (typeof updates.team_id !== 'undefined') {
+        await user.setTeam(updates.team_id);
+      }
+    }
+  )
   .get('/all', async (c) => {
     const users = await db.users.all();
     return c.json(users.map((user) => ({ id: user.id, username: user.username })));
@@ -56,6 +92,67 @@ const app = new Hono()
       }
 
       return c.json({ id: user.id, username: user.username });
+    }
+  )
+  .patch(
+    '/:id',
+    requiresAuthentication('admin'),
+    zValidator(
+      'param',
+      z.object({
+        id: z.string().transform((str) => parseInt(str, 10)),
+      })
+    ),
+    zValidator('json', PartialUser),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const updates = c.req.valid('json');
+
+      const user = await db.users.byId(id);
+      if (user === null) {
+        throw new HTTPException(404, { message: 'User not found' });
+      }
+
+      if (updates.username) {
+        await user.setUsername(updates.username);
+      }
+
+      if (updates.password) {
+        await user.setPassword(updates.password);
+      }
+
+      if (updates.role) {
+        await user.setRole(updates.role);
+      }
+
+      // team_id can be null
+      if (typeof updates.team_id !== 'undefined') {
+        await user.setTeam(updates.team_id);
+      }
+
+      return c.json({ message: 'User updated successfully' });
+    }
+  )
+  .delete(
+    '/:id',
+    requiresAuthentication('admin'),
+    zValidator(
+      'param',
+      z.object({
+        id: z.string().transform((str) => parseInt(str, 10)),
+      })
+    ),
+    async (c) => {
+      const { id } = c.req.valid('param');
+
+      const user = await db.users.byId(id);
+      if (user === null) {
+        throw new HTTPException(404, { message: 'User not found' });
+      }
+
+      await user.delete();
+
+      return c.newResponse(null, 204); // No content
     }
   );
 

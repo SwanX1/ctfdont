@@ -2,7 +2,17 @@ import { createMiddleware } from 'hono/factory';
 import { getCookie } from 'hono/cookie';
 import Database from '$lib/database/Database';
 
-export function requiresAuthentication() {
+export function requiresAuthentication(requiredRole?: string | string[]) {
+  let requiredRoles: string[];
+
+  if (typeof requiredRole === 'string') {
+    requiredRoles = [requiredRole];
+  } else if (Array.isArray(requiredRole)) {
+    requiredRoles = requiredRole;
+  } else {
+    requiredRoles = [];
+  }
+
   return createMiddleware<{
     Variables: {
       userId: number;
@@ -22,7 +32,7 @@ export function requiresAuthentication() {
     }
 
     if (!token) {
-      return c.json({ message: 'Unauthorized' }, 401);
+      return c.json({ message: 'Unauthenticated' }, 401);
     }
 
     // Validate the session token
@@ -30,6 +40,15 @@ export function requiresAuthentication() {
 
     if (userId === null) {
       return c.json({ message: 'Unauthorized' }, 401);
+    }
+
+    const user = await Database.users.byId(userId);
+    if (user === null) {
+      return c.json({ message: 'Unauthorized' }, 401);
+    }
+
+    if (requiredRoles.length > 0 && !requiredRoles.includes(user.role)) {
+      return c.json({ message: 'Forbidden' }, 403);
     }
 
     c.set('userId', userId);
